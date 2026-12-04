@@ -1,0 +1,5 @@
+app.name=SALONE POS
+app.currency=NLE
+app.request.timeout.seconds=20
+app.session.timeout.minutes=30
+app.theme=light

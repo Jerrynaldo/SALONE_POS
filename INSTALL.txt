@@ -1,0 +1,38 @@
+SALONE-POS DASHBOARD LAYOUT UPDATE
+==================================
+
+SCOPE
+This is a dashboard presentation-only update. It replaces only:
+- src/main/java/com/salonepos/views/pages/DashboardPanel.java
+- src/main/java/com/salonepos/components/ModernChartFactory.java
+
+No database SQL, Supabase configuration, Edge Functions, repositories, services,
+authentication, permissions, or backend logic are changed.
+
+WHAT CHANGES
+- Balanced KPI row with more breathing room.
+- Two larger primary analytics cards (sales trend and inventory by category).
+- More readable best-selling products chart and low-stock table.
+- Full-width recent transactions table with enough height to show multiple rows.
+- Improved chart spacing, axis readability, and card padding.
+- Dashboard remains vertically scrollable when the app window is smaller.
+
+INSTALLATION
+1. Close SALONE-POS and IntelliJ's running application.
+2. Back up your current project folder.
+3. Extract this ZIP into the SALONE-POS project root (the folder containing pom.xml).
+4. Allow the two files to replace the existing files, preserving folder structure.
+5. In IntelliJ, reload Maven if prompted, then Build > Rebuild Project.
+6. Run com.salonepos.Main and open Dashboard.
+
+IMPORTANT
+- Do not run SQL.
+- Do not replace pom.xml, .env, database scripts, or any other source files.
+- This patch keeps the existing analytics data calls and JSON field names unchanged.
+
+TEST
+- Confirm the four KPI cards still load.
+- Confirm both upper charts display live data.
+- Confirm Best-selling Products and Low-stock Watchlist are aligned.
+- Confirm Recent Transactions is full width and readable; scroll within the dashboard
+  if the window height is reduced.
