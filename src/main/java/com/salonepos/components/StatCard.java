@@ -29,8 +29,8 @@ public class StatCard extends JPanel {
         center.add(Box.createVerticalStrut(2));
         center.add(note);
         add(center, BorderLayout.CENTER);
-        setPreferredSize(new Dimension(180, 66));
-        setMinimumSize(new Dimension(130, 62));
+        // Let the content decide the height so the title, value and note are never clipped.
+        setMinimumSize(new Dimension(130, 82));
     }
 
     public void setValue(String v) { value.setText(v); }

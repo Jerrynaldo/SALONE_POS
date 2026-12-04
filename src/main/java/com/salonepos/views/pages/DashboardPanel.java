@@ -10,7 +10,9 @@ import com.salonepos.repositories.AnalyticsRepository;
 import com.salonepos.services.SupabaseClient;
 
 import javax.swing.*;
+import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.text.DecimalFormat;
@@ -75,43 +77,36 @@ public final class DashboardPanel extends BasePanel {
         header.add(actions, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
 
-        JPanel content = UiKit.transparent();
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        // Responsive grid: every row shares the same two-column rhythm and the rows stretch to fill the
+        // window, so nothing is clipped on large screens and the page scrolls only when the window is small.
+        ScrollBody content = new ScrollBody();
+        int gap = 10;
 
-        JPanel metrics = new JPanel(new GridLayout(1, 4, 8, 8));
+        JPanel metrics = new JPanel(new GridLayout(1, 4, gap, gap));
         metrics.setOpaque(false);
         metrics.add(salesCard);
         metrics.add(ordersCard);
         metrics.add(productsCard);
         metrics.add(lowStockCard);
-        metrics.setAlignmentX(Component.LEFT_ALIGNMENT);
-        metrics.setMaximumSize(new Dimension(Integer.MAX_VALUE, 66));
-        content.add(metrics);
-        content.add(Box.createVerticalStrut(7));
+        addRow(content, metrics, 0, 0.0, gap);
 
-        JPanel mainCharts = new JPanel(new GridLayout(1, 2, 8, 8));
+        JPanel mainCharts = new JPanel(new GridLayout(1, 2, gap, gap));
         mainCharts.setOpaque(false);
-        mainCharts.add(chartCard("Sales trend", "Daily completed revenue · last 7 days", salesChartSlot, 110));
-        mainCharts.add(chartCard("Inventory by category", "Current stock units across active products", inventoryChartSlot, 110));
-        mainCharts.setAlignmentX(Component.LEFT_ALIGNMENT);
-        mainCharts.setMaximumSize(new Dimension(Integer.MAX_VALUE, 170));
-        content.add(mainCharts);
-        content.add(Box.createVerticalStrut(7));
+        mainCharts.add(chartCard("Sales trend", "Daily completed revenue · last 7 days", salesChartSlot, 120));
+        mainCharts.add(chartCard("Inventory by category", "Current stock units across active products", inventoryChartSlot, 120));
+        addRow(content, mainCharts, 1, 0.33, gap);
 
-        JPanel lower = new JPanel(new GridLayout(1, 2, 8, 8));
+        JPanel lower = new JPanel(new GridLayout(1, 2, gap, gap));
         lower.setOpaque(false);
-        lower.add(chartCard("Best-selling products", "Units sold over the last 7 days", topProductsSlot, 75));
-        lower.add(tableCard("Low-stock watchlist", "Products at or below their reorder level", lowStockModel, 4, 75));
-        lower.setAlignmentX(Component.LEFT_ALIGNMENT);
-        lower.setMaximumSize(new Dimension(Integer.MAX_VALUE, 135));
-        content.add(lower);
-        content.add(Box.createVerticalStrut(7));
+        lower.add(chartCard("Best-selling products", "Units sold over the last 7 days", topProductsSlot, 90));
+        lower.add(tableCard("Low-stock watchlist", "Products at or below their reorder level", lowStockModel, 70, 3, 1, 1, 1));
+        addRow(content, lower, 2, 0.31, gap);
 
-        content.add(tableCard("Recent transactions", "Latest sales visible to your account", recentModel, 4, 50));
-        content.add(Box.createVerticalStrut(4));
+        addRow(content, tableCard("Recent transactions", "Latest sales visible to your account", recentModel, 70, 1, 1, 1, 1, 1), 3, 0.36, 0);
 
         JScrollPane scroll = UiKit.scroll(content);
         scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(UiKit.CANVAS);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(14);
         add(scroll, BorderLayout.CENTER);
@@ -123,42 +118,83 @@ public final class DashboardPanel extends BasePanel {
         loadAnalytics();
     }
 
-    private JPanel chartCard(String title, String subtitle, JComponent slot, int chartHeight) {
+    private static void addRow(JPanel body, JComponent row, int index, double weight, int gapBelow) {
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.gridy = index;
+        c.weightx = 1;
+        c.weighty = weight;
+        c.fill = GridBagConstraints.BOTH;
+        c.insets = new Insets(0, 0, gapBelow, 0);
+        body.add(row, c);
+    }
+
+    private static JPanel compactCard() {
         JPanel card = UiKit.card(new BorderLayout(6, 6));
-        JPanel heading = UiKit.transparent();
-        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
-        JLabel titleLabel = new JLabel(title);
-        titleLabel.setForeground(UiKit.TEXT);
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
-        heading.add(titleLabel);
-        heading.add(Box.createVerticalStrut(2));
-        heading.add(UiKit.subtitle(subtitle));
-        card.add(heading, BorderLayout.NORTH);
-        slot.setPreferredSize(new Dimension(420, chartHeight));
+        card.setBorder(new CompoundBorder(new LineBorder(UiKit.BORDER, 1, true), new EmptyBorder(11, 14, 11, 14)));
+        return card;
+    }
+
+    private JPanel chartCard(String title, String subtitle, JComponent slot, int chartHeight) {
+        JPanel card = compactCard();
+        card.add(cardHeading(title, subtitle), BorderLayout.NORTH);
+        // Small baseline size only: the grid decides the real size, so charts shrink and grow with the window.
+        slot.setPreferredSize(new Dimension(200, chartHeight));
         card.add(slot, BorderLayout.CENTER);
         return card;
     }
 
-    private JPanel tableCard(String title, String subtitle, DefaultTableModel model, int visibleRows, int height) {
-        JPanel card = UiKit.card(new BorderLayout(6, 5));
+    private JPanel tableCard(String title, String subtitle, DefaultTableModel model, int height, int... columnWeights) {
+        JPanel card = compactCard();
+        card.add(cardHeading(title, subtitle), BorderLayout.NORTH);
+        JTable table = new JTable(model);
+        table.setAutoCreateRowSorter(true);
+        UiKit.styleTable(table);
+        table.setRowHeight(26);
+        table.getTableHeader().setPreferredSize(new Dimension(0, 28));
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+        for (int i = 0; i < columnWeights.length && i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(columnWeights[i] * 100);
+        }
+        JScrollPane pane = UiKit.scroll(table);
+        pane.setBorder(BorderFactory.createLineBorder(UiKit.GRID, 1));
+        pane.setPreferredSize(new Dimension(200, height));
+        pane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        card.add(pane, BorderLayout.CENTER);
+        return card;
+    }
+
+    private static JPanel cardHeading(String title, String subtitle) {
         JPanel heading = UiKit.transparent();
         heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
         JLabel titleLabel = new JLabel(title);
         titleLabel.setForeground(UiKit.TEXT);
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 12f));
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 13f));
+        titleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel subtitleLabel = UiKit.subtitle(subtitle);
+        subtitleLabel.setFont(subtitleLabel.getFont().deriveFont(Font.PLAIN, 11f));
+        subtitleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         heading.add(titleLabel);
         heading.add(Box.createVerticalStrut(2));
-        heading.add(UiKit.subtitle(subtitle));
-        card.add(heading, BorderLayout.NORTH);
-        JTable table = new JTable(model);
-        table.setAutoCreateRowSorter(true);
-        UiKit.styleTable(table);
-        table.setRowHeight(23);
-        JScrollPane pane = UiKit.scroll(table);
-        pane.setPreferredSize(new Dimension(420, height));
-        pane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-        card.add(pane, BorderLayout.CENTER);
-        return card;
+        heading.add(subtitleLabel);
+        return heading;
+    }
+
+    /** Body that always matches the window width, and matches its height too unless the window is too short to fit everything. */
+    private static final class ScrollBody extends JPanel implements Scrollable {
+        ScrollBody() {
+            super(new GridBagLayout());
+            setOpaque(false);
+        }
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) { return 16; }
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(40, visible.height - 40);
+        }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof JViewport viewport && viewport.getHeight() >= getPreferredSize().height;
+        }
     }
 
     @Override public void addNotify() {
@@ -197,9 +233,9 @@ public final class DashboardPanel extends BasePanel {
         productsCard.setValue(integer(summary, "active_products"));
         lowStockCard.setValue(integer(summary, "low_stock_items"));
 
-        replace(salesChartSlot, ModernChartFactory.salesTrend(array(data, "sales_trend"), config.currency(), 110));
-        replace(inventoryChartSlot, ModernChartFactory.doughnut(array(data, "inventory_by_category"), "category", "units", "STOCK", 110));
-        replace(topProductsSlot, ModernChartFactory.horizontalBars(array(data, "top_products"), "product_name", "units_sold", "Units sold", 75));
+        replace(salesChartSlot, ModernChartFactory.salesTrend(array(data, "sales_trend"), config.currency(), 120));
+        replace(inventoryChartSlot, ModernChartFactory.doughnut(array(data, "inventory_by_category"), "category", "units", "STOCK", 120));
+        replace(topProductsSlot, ModernChartFactory.horizontalBars(array(data, "top_products"), "product_name", "units_sold", "Units sold", 90));
 
         recentModel.setRowCount(0);
         for (JsonElement element : array(data, "recent_sales")) {
